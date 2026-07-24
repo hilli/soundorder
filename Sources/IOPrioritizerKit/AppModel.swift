@@ -12,6 +12,8 @@ public struct DeviceViewState: Identifiable, Equatable, Sendable {
   public let isDisabled: Bool
   public let supportsInput: Bool
   public let supportsOutput: Bool
+  public let preferredOutputVolume: Float?
+  public let outputVolumeControlAvailable: Bool?
 
   public init(
     uid: String,
@@ -20,7 +22,9 @@ public struct DeviceViewState: Identifiable, Equatable, Sendable {
     isBuiltIn: Bool,
     isDisabled: Bool,
     supportsInput: Bool,
-    supportsOutput: Bool
+    supportsOutput: Bool,
+    preferredOutputVolume: Float?,
+    outputVolumeControlAvailable: Bool?
   ) {
     self.uid = uid
     self.name = name
@@ -29,7 +33,14 @@ public struct DeviceViewState: Identifiable, Equatable, Sendable {
     self.isDisabled = isDisabled
     self.supportsInput = supportsInput
     self.supportsOutput = supportsOutput
+    self.preferredOutputVolume = preferredOutputVolume
+    self.outputVolumeControlAvailable = outputVolumeControlAvailable
   }
+}
+
+private struct AppliedOutputVolume: Equatable {
+  let uid: String
+  let volume: Float?
 }
 
 @MainActor
@@ -44,6 +55,7 @@ public final class AppModel: ObservableObject {
   @Published public private(set) var outputOverrideUID: String?
   @Published public private(set) var lastError: String?
   @Published public private(set) var launchAtLoginEnabled = false
+  @Published private var preferences = AppPreferences()
 
   private let service: AudioDeviceServing
   private let preferencesStore: PreferencesStoring
@@ -55,11 +67,11 @@ public final class AppModel: ObservableObject {
     category: "AppModel"
   )
 
-  private var preferences = AppPreferences()
   private var refreshTask: Task<Void, Never>?
   private var hasStarted = false
   private var isMonitoring = false
   private var canPersistPreferences = true
+  private var lastAppliedOutputVolume: AppliedOutputVolume?
 
   public init(
     service: AudioDeviceServing = CoreAudioDeviceService(),
@@ -119,6 +131,13 @@ public final class AppModel: ObservableObject {
 
     do {
       let newSnapshot = try service.snapshot()
+      if let lastAppliedOutputVolume,
+        !newSnapshot.devices.contains(where: {
+          $0.uid == lastAppliedOutputVolume.uid
+        })
+      {
+        self.lastAppliedOutputVolume = nil
+      }
       let preferencesChanged = mergeKnownDevices(from: newSnapshot)
       snapshot = newSnapshot
       reconcileOverrides()
@@ -203,6 +222,14 @@ public final class AppModel: ObservableObject {
     return preferences.knownDevices[uid]?.name ?? "Unknown device"
   }
 
+  public func deviceState(for uid: String?) -> DeviceViewState? {
+    guard let uid, let known = preferences.knownDevices[uid] else {
+      return nil
+    }
+    let connected = snapshot.devices.contains { $0.uid == uid }
+    return viewState(for: known, connected: connected)
+  }
+
   public func overrideUID(for direction: AudioDirection) -> String? {
     switch direction {
     case .input:
@@ -223,8 +250,11 @@ public final class AppModel: ObservableObject {
     }
 
     do {
-      try switchDeviceIfNeeded(uid: uid, for: direction)
+      let didSwitch = try switchDeviceIfNeeded(uid: uid, for: direction)
       setOverride(uid, for: direction)
+      if direction == .output {
+        try applyPreferredOutputVolumeIfNeeded(to: uid, didSwitch: didSwitch)
+      }
       lastError = nil
     } catch {
       record(error)
@@ -275,6 +305,43 @@ public final class AppModel: ObservableObject {
     }
     preferences.setOrder(rebuiltOrder, for: direction)
     saveAndRefresh()
+  }
+
+  public func setPreferredOutputVolume(uid: String, volume: Float) {
+    guard
+      let known = preferences.knownDevices[uid],
+      known.outputVolumeControlAvailable == true
+    else {
+      record(CoreAudioDeviceError.outputVolumeUnsupported(uid: uid))
+      return
+    }
+
+    let clampedVolume = min(max(volume, 0), 1)
+    preferences.preferredOutputVolumes[uid] = clampedVolume
+
+    guard canPersistPreferences else {
+      record(AppModelError.preferencesUnavailable)
+      return
+    }
+
+    do {
+      try preferencesStore.save(preferences)
+      if snapshot.devices.contains(where: { $0.uid == uid }) {
+        try service.setOutputVolume(uid: uid, volume: clampedVolume)
+        if snapshot.defaultOutputUID == uid {
+          lastAppliedOutputVolume = AppliedOutputVolume(
+            uid: uid,
+            volume: clampedVolume
+          )
+        }
+      }
+      lastError = nil
+    } catch {
+      if snapshot.defaultOutputUID == uid {
+        lastAppliedOutputVolume = nil
+      }
+      record(error)
+    }
   }
 
   public func setLaunchAtLogin(_ enabled: Bool) {
@@ -339,13 +406,19 @@ public final class AppModel: ObservableObject {
     guard let selectedUID = decision.selectedUID else {
       throw AppModelError.noAvailableDevice(direction)
     }
-    try switchDeviceIfNeeded(uid: selectedUID, for: direction)
+    let didSwitch = try switchDeviceIfNeeded(uid: selectedUID, for: direction)
+    if direction == .output {
+      try applyPreferredOutputVolumeIfNeeded(
+        to: selectedUID,
+        didSwitch: didSwitch
+      )
+    }
   }
 
   private func switchDeviceIfNeeded(
     uid: String,
     for direction: AudioDirection
-  ) throws {
+  ) throws -> Bool {
     let needsSwitch: Bool
     switch direction {
     case .input:
@@ -354,7 +427,7 @@ public final class AppModel: ObservableObject {
       needsSwitch = snapshot.defaultOutputUID != uid || snapshot.systemOutputUID != uid
     }
     guard needsSwitch else {
-      return
+      return false
     }
 
     try service.setDefaultDevice(uid: uid, for: direction)
@@ -374,6 +447,7 @@ public final class AppModel: ObservableObject {
         systemOutputUID: uid
       )
     }
+    return true
   }
 
   private func reconcileOverrides() {
@@ -406,6 +480,12 @@ public final class AppModel: ObservableObject {
 
     for device in newSnapshot.devices {
       preferences.knownDevices[device.uid] = KnownAudioDevice(device: device)
+      if device.hasOutputVolumeControl,
+        preferences.preferredOutputVolumes[device.uid] == nil,
+        let outputVolume = device.outputVolume
+      {
+        preferences.preferredOutputVolumes[device.uid] = min(max(outputVolume, 0), 1)
+      }
     }
 
     for direction in AudioDirection.allCases {
@@ -506,8 +586,46 @@ public final class AppModel: ObservableObject {
       isBuiltIn: known.isBuiltIn,
       isDisabled: preferences.disabledUIDs.contains(known.uid),
       supportsInput: known.supportsInput,
-      supportsOutput: known.supportsOutput
+      supportsOutput: known.supportsOutput,
+      preferredOutputVolume: preferences.preferredOutputVolumes[known.uid],
+      outputVolumeControlAvailable: known.outputVolumeControlAvailable
     )
+  }
+
+  private func applyPreferredOutputVolumeIfNeeded(
+    to uid: String,
+    didSwitch: Bool
+  ) throws {
+    let device = snapshot.devices.first { $0.uid == uid }
+    let target = AppliedOutputVolume(
+      uid: uid,
+      volume: device?.hasOutputVolumeControl == true
+        ? preferences.preferredOutputVolumes[uid]
+        : nil
+    )
+    let hardwareVolumeDiffers =
+      if let currentVolume = device?.outputVolume,
+        let preferredVolume = target.volume
+      {
+        abs(currentVolume - preferredVolume) > 0.005
+      } else {
+        false
+      }
+    guard
+      didSwitch || lastAppliedOutputVolume != target || hardwareVolumeDiffers
+    else {
+      return
+    }
+
+    do {
+      if let volume = target.volume {
+        try service.setOutputVolume(uid: uid, volume: volume)
+      }
+      lastAppliedOutputVolume = target
+    } catch {
+      lastAppliedOutputVolume = nil
+      throw error
+    }
   }
 
   private func move(

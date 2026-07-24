@@ -1,9 +1,12 @@
+import AudioToolbox
 import CoreAudio
 import Foundation
+import OSLog
 
 public protocol AudioDeviceServing: AnyObject, Sendable {
   func snapshot() throws -> AudioSnapshot
   func setDefaultDevice(uid: String, for direction: AudioDirection) throws
+  func setOutputVolume(uid: String, volume: Float) throws
   func startMonitoring(_ handler: @escaping @Sendable () -> Void) throws
   func stopMonitoring()
 }
@@ -12,6 +15,7 @@ public enum CoreAudioDeviceError: LocalizedError {
   case osStatus(operation: String, status: OSStatus)
   case missingDevice(uid: String)
   case missingStringProperty(deviceID: AudioDeviceID, selector: AudioObjectPropertySelector)
+  case outputVolumeUnsupported(uid: String)
 
   public var errorDescription: String? {
     switch self {
@@ -21,6 +25,8 @@ public enum CoreAudioDeviceError: LocalizedError {
       "Audio device \(uid) is no longer available."
     case .missingStringProperty(let deviceID, let selector):
       "Audio device \(deviceID) has no string property \(selector)."
+    case .outputVolumeUnsupported(let uid):
+      "Audio device \(uid) has no writable output volume control."
     }
   }
 }
@@ -29,6 +35,10 @@ public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendab
   private let listenerQueue = DispatchQueue(label: "com.hilli.IOPrioritizer.core-audio")
   private var eventHandler: (@Sendable () -> Void)?
   private var isMonitoring = false
+  private let logger = Logger(
+    subsystem: "com.hilli.IOPrioritizer",
+    category: "CoreAudio"
+  )
 
   private lazy var propertyListener: AudioObjectPropertyListenerBlock = {
     [weak self] _, _ in
@@ -94,6 +104,32 @@ public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendab
         )
       }
     }
+  }
+
+  public func setOutputVolume(uid: String, volume: Float) throws {
+    let deviceID = try deviceID(forUID: uid)
+    var address = outputVolumeAddress
+    var isSettable: DarwinBoolean = false
+    guard
+      AudioObjectHasProperty(deviceID, &address),
+      AudioObjectIsPropertySettable(deviceID, &address, &isSettable) == noErr,
+      isSettable.boolValue
+    else {
+      throw CoreAudioDeviceError.outputVolumeUnsupported(uid: uid)
+    }
+
+    var value = min(max(volume, 0), 1)
+    try check(
+      AudioObjectSetPropertyData(
+        deviceID,
+        &address,
+        0,
+        nil,
+        UInt32(MemoryLayout<Float32>.size),
+        &value
+      ),
+      operation: "Set output volume"
+    )
   }
 
   public func startMonitoring(_ handler: @escaping @Sendable () -> Void) throws {
@@ -212,6 +248,18 @@ public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendab
     return devices
   }
 
+  private func deviceID(forUID uid: String) throws -> AudioDeviceID {
+    for deviceID in try deviceIDs() {
+      if try stringProperty(
+        deviceID: deviceID,
+        selector: kAudioDevicePropertyDeviceUID
+      ) == uid {
+        return deviceID
+      }
+    }
+    throw CoreAudioDeviceError.missingDevice(uid: uid)
+  }
+
   private func readDevice(_ id: AudioDeviceID) throws -> AudioDevice? {
     let isAlive = try uint32Property(
       deviceID: id,
@@ -252,6 +300,10 @@ public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendab
         selector: kAudioDevicePropertyDeviceCanBeDefaultSystemDevice,
         scope: kAudioDevicePropertyScopeOutput
       ) != 0
+    let volumeState = outputVolumeState(
+      deviceID: id,
+      supportsOutput: supportsOutput
+    )
 
     return AudioDevice(
       id: id,
@@ -259,8 +311,67 @@ public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendab
       name: name,
       supportsInput: supportsInput,
       supportsOutput: supportsOutput,
-      isBuiltIn: transportType == kAudioDeviceTransportTypeBuiltIn
+      isBuiltIn: transportType == kAudioDeviceTransportTypeBuiltIn,
+      outputVolume: volumeState.volume,
+      outputVolumeControlAvailable: volumeState.isSettable
     )
+  }
+
+  private var outputVolumeAddress: AudioObjectPropertyAddress {
+    AudioObjectPropertyAddress(
+      mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+      mScope: kAudioObjectPropertyScopeOutput,
+      mElement: kAudioObjectPropertyElementMain
+    )
+  }
+
+  private func outputVolumeState(
+    deviceID: AudioDeviceID,
+    supportsOutput: Bool
+  ) -> (volume: Float?, isSettable: Bool?) {
+    guard supportsOutput else {
+      return (nil, false)
+    }
+
+    var address = outputVolumeAddress
+    guard AudioObjectHasProperty(deviceID, &address) else {
+      return (nil, false)
+    }
+
+    var isSettable: DarwinBoolean = false
+    let settableStatus = AudioObjectIsPropertySettable(
+      deviceID,
+      &address,
+      &isSettable
+    )
+    guard settableStatus == noErr else {
+      logger.warning(
+        "Could not query output volume mutability for device \(deviceID): \(settableStatus)"
+      )
+      return (nil, nil)
+    }
+    guard isSettable.boolValue else {
+      return (nil, false)
+    }
+
+    var volume: Float32 = 0
+    var size = UInt32(MemoryLayout<Float32>.size)
+    let volumeStatus = AudioObjectGetPropertyData(
+      deviceID,
+      &address,
+      0,
+      nil,
+      &size,
+      &volume
+    )
+    guard volumeStatus == noErr else {
+      logger.warning(
+        "Could not read output volume for device \(deviceID): \(volumeStatus)"
+      )
+      return (nil, true)
+    }
+
+    return (min(max(volume, 0), 1), true)
   }
 
   private func defaultDeviceUID(

@@ -1,3 +1,4 @@
+import AppKit
 import IOPrioritizerKit
 import SwiftUI
 
@@ -64,23 +65,35 @@ struct SettingsView: View {
     .task {
       model.start()
     }
+    .onAppear {
+      DispatchQueue.main.async {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+      }
+    }
   }
 
   private func priorityList(for direction: AudioDirection) -> some View {
     GroupBox(direction == .output ? "Output" : "Input") {
       List {
         ForEach(model.orderedDevices(for: direction)) { device in
-          HStack {
-            deviceStatus(device)
-            Spacer()
-            Button {
-              model.disableDevice(uid: device.uid)
-            } label: {
-              Image(systemName: "nosign")
+          VStack(alignment: .leading, spacing: 8) {
+            HStack {
+              deviceStatus(device)
+              Spacer()
+              Button {
+                model.disableDevice(uid: device.uid)
+              } label: {
+                Image(systemName: "nosign")
+              }
+              .buttonStyle(.borderless)
+              .help("Disable \(device.name)")
             }
-            .buttonStyle(.borderless)
-            .help("Disable \(device.name)")
+
+            if direction == .output {
+              OutputVolumeControl(model: model, device: device)
+            }
           }
+          .padding(.vertical, 3)
         }
         .onMove { offsets, destination in
           model.moveDevices(

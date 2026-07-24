@@ -12,6 +12,12 @@ public struct AudioDevice: Identifiable, Equatable, Hashable, Sendable {
   public let supportsInput: Bool
   public let supportsOutput: Bool
   public let isBuiltIn: Bool
+  public let outputVolume: Float?
+  public let outputVolumeControlAvailable: Bool?
+
+  public var hasOutputVolumeControl: Bool {
+    outputVolumeControlAvailable == true
+  }
 
   public init(
     id: UInt32,
@@ -19,7 +25,9 @@ public struct AudioDevice: Identifiable, Equatable, Hashable, Sendable {
     name: String,
     supportsInput: Bool,
     supportsOutput: Bool,
-    isBuiltIn: Bool
+    isBuiltIn: Bool,
+    outputVolume: Float? = nil,
+    outputVolumeControlAvailable: Bool? = false
   ) {
     self.id = id
     self.uid = uid
@@ -27,6 +35,8 @@ public struct AudioDevice: Identifiable, Equatable, Hashable, Sendable {
     self.supportsInput = supportsInput
     self.supportsOutput = supportsOutput
     self.isBuiltIn = isBuiltIn
+    self.outputVolume = outputVolume
+    self.outputVolumeControlAvailable = outputVolumeControlAvailable
   }
 
   public func supports(_ direction: AudioDirection) -> Bool {
@@ -75,6 +85,7 @@ public struct KnownAudioDevice: Codable, Equatable, Hashable, Identifiable, Send
   public var supportsInput: Bool
   public var supportsOutput: Bool
   public var isBuiltIn: Bool
+  public var outputVolumeControlAvailable: Bool?
 
   public init(device: AudioDevice) {
     uid = device.uid
@@ -82,6 +93,7 @@ public struct KnownAudioDevice: Codable, Equatable, Hashable, Identifiable, Send
     supportsInput = device.supportsInput
     supportsOutput = device.supportsOutput
     isBuiltIn = device.isBuiltIn
+    outputVolumeControlAvailable = device.outputVolumeControlAvailable
   }
 
   public func supports(_ direction: AudioDirection) -> Bool {

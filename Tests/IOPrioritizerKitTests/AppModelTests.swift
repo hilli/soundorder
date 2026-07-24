@@ -223,6 +223,223 @@ final class AppModelTests: XCTestCase {
     XCTAssertNotNil(model.lastError)
   }
 
+  func testStartSeedsAndAppliesCurrentDeviceVolume() {
+    let speakers = device(
+      "speakers",
+      output: true,
+      outputVolume: 0.42,
+      hasOutputVolumeControl: true
+    )
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore()
+    let model = makeModel(service: service, store: store)
+
+    model.start()
+
+    XCTAssertEqual(store.preferences.preferredOutputVolumes[speakers.uid], 0.42)
+    XCTAssertEqual(
+      service.volumeCalls,
+      [VolumeCall(uid: speakers.uid, volume: 0.42)]
+    )
+  }
+
+  func testStartAppliesSavedDeviceVolume() {
+    let speakers = device(
+      "speakers",
+      output: true,
+      outputVolume: 0.8,
+      hasOutputVolumeControl: true
+    )
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore(
+      preferences: AppPreferences(
+        outputOrder: [speakers.uid],
+        preferredOutputVolumes: [speakers.uid: 0.25]
+      )
+    )
+    let model = makeModel(service: service, store: store)
+
+    model.start()
+
+    XCTAssertEqual(
+      service.volumeCalls,
+      [VolumeCall(uid: speakers.uid, volume: 0.25)]
+    )
+  }
+
+  func testChangingConnectedDeviceVolumePersistsAndWritesHardware() {
+    let speakers = device(
+      "speakers",
+      output: true,
+      outputVolume: 0.5,
+      hasOutputVolumeControl: true
+    )
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore()
+    let model = makeModel(service: service, store: store)
+    model.start()
+    service.volumeCalls.removeAll()
+
+    model.setPreferredOutputVolume(uid: speakers.uid, volume: 0.7)
+
+    XCTAssertEqual(store.preferences.preferredOutputVolumes[speakers.uid], 0.7)
+    XCTAssertEqual(
+      service.volumeCalls,
+      [VolumeCall(uid: speakers.uid, volume: 0.7)]
+    )
+  }
+
+  func testChangingDisconnectedDeviceVolumeOnlyUpdatesPreference() {
+    let headphones = device(
+      "headphones",
+      output: true,
+      outputVolume: 0.4,
+      hasOutputVolumeControl: true
+    )
+    let speakers = device("speakers", output: true)
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore(
+      preferences: AppPreferences(
+        outputOrder: [headphones.uid, speakers.uid],
+        knownDevices: [headphones.uid: KnownAudioDevice(device: headphones)],
+        preferredOutputVolumes: [headphones.uid: 0.4]
+      )
+    )
+    let model = makeModel(service: service, store: store)
+    model.start()
+    service.volumeCalls.removeAll()
+
+    model.setPreferredOutputVolume(uid: headphones.uid, volume: 0.6)
+
+    XCTAssertEqual(store.preferences.preferredOutputVolumes[headphones.uid], 0.6)
+    XCTAssertTrue(service.volumeCalls.isEmpty)
+  }
+
+  func testFailedConnectedVolumeWriteSurfacesError() {
+    let speakers = device(
+      "speakers",
+      output: true,
+      outputVolume: 0.5,
+      hasOutputVolumeControl: true
+    )
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore()
+    let model = makeModel(service: service, store: store)
+    model.start()
+    service.volumeError = TestError.expected
+
+    model.setPreferredOutputVolume(uid: speakers.uid, volume: 0.8)
+
+    XCTAssertEqual(store.preferences.preferredOutputVolumes[speakers.uid], 0.8)
+    XCTAssertNotNil(model.lastError)
+  }
+
+  func testVolumeFailureKeepsSuccessfulManualOverrideAndRetries() {
+    let speakers = device("speakers", output: true)
+    let headphones = device(
+      "headphones",
+      output: true,
+      outputVolume: 0.4,
+      hasOutputVolumeControl: true
+    )
+    let microphone = device("microphone", input: true)
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers, headphones, microphone],
+        input: microphone.uid,
+        output: speakers.uid
+      )
+    )
+    let store = InMemoryPreferencesStore(
+      preferences: AppPreferences(
+        outputOrder: [speakers.uid, headphones.uid],
+        preferredOutputVolumes: [headphones.uid: 0.4]
+      )
+    )
+    let model = makeModel(service: service, store: store)
+    model.start()
+    service.volumeError = TestError.expected
+
+    model.selectManually(uid: headphones.uid, for: .output)
+
+    XCTAssertEqual(model.outputOverrideUID, headphones.uid)
+    XCTAssertEqual(model.activeUID(for: .output), headphones.uid)
+    XCTAssertNotNil(model.lastError)
+
+    service.volumeError = nil
+    model.refresh()
+
+    XCTAssertNil(model.lastError)
+    XCTAssertEqual(
+      service.volumeCalls.last,
+      VolumeCall(uid: headphones.uid, volume: 0.4)
+    )
+  }
+
+  func testActiveDeviceRestoresSavedVolumeAfterHardwareReset() {
+    let speakers = device(
+      "speakers",
+      output: true,
+      outputVolume: 0.5,
+      hasOutputVolumeControl: true
+    )
+    let service = FakeAudioDeviceService(
+      snapshot: snapshot(
+        devices: [speakers],
+        output: speakers.uid
+      )
+    )
+    let model = makeModel(
+      service: service,
+      store: InMemoryPreferencesStore()
+    )
+    model.start()
+    service.volumeCalls.removeAll()
+
+    service.snapshotValue = snapshot(
+      devices: [
+        device(
+          "speakers",
+          output: true,
+          outputVolume: 0.2,
+          hasOutputVolumeControl: true
+        )
+      ],
+      output: speakers.uid
+    )
+    model.refresh()
+
+    XCTAssertEqual(
+      service.volumeCalls,
+      [VolumeCall(uid: speakers.uid, volume: 0.5)]
+    )
+  }
+
   private func makeModel(
     service: FakeAudioDeviceService,
     store: InMemoryPreferencesStore
@@ -239,7 +456,9 @@ final class AppModelTests: XCTestCase {
     _ uid: String,
     input: Bool = false,
     output: Bool = false,
-    builtIn: Bool = false
+    builtIn: Bool = false,
+    outputVolume: Float? = nil,
+    hasOutputVolumeControl: Bool = false
   ) -> AudioDevice {
     AudioDevice(
       id: UInt32(truncatingIfNeeded: uid.hashValue),
@@ -247,7 +466,9 @@ final class AppModelTests: XCTestCase {
       name: uid,
       supportsInput: input,
       supportsOutput: output,
-      isBuiltIn: builtIn
+      isBuiltIn: builtIn,
+      outputVolume: outputVolume,
+      outputVolumeControlAvailable: hasOutputVolumeControl
     )
   }
 
@@ -270,11 +491,18 @@ private struct SetCall: Equatable {
   let direction: AudioDirection
 }
 
+private struct VolumeCall: Equatable {
+  let uid: String
+  let volume: Float
+}
+
 private final class FakeAudioDeviceService: AudioDeviceServing, @unchecked Sendable {
   var snapshotValue: AudioSnapshot
   var setCalls: [SetCall] = []
   var handler: (@Sendable () -> Void)?
   var setError: Error?
+  var volumeError: Error?
+  var volumeCalls: [VolumeCall] = []
   var monitoringFailuresRemaining = 0
   var monitoringAttempts = 0
 
@@ -290,6 +518,7 @@ private final class FakeAudioDeviceService: AudioDeviceServing, @unchecked Senda
     if let setError {
       throw setError
     }
+
     setCalls.append(SetCall(uid: uid, direction: direction))
     switch direction {
     case .input:
@@ -307,6 +536,13 @@ private final class FakeAudioDeviceService: AudioDeviceServing, @unchecked Senda
         systemOutputUID: uid
       )
     }
+  }
+
+  func setOutputVolume(uid: String, volume: Float) throws {
+    if let volumeError {
+      throw volumeError
+    }
+    volumeCalls.append(VolumeCall(uid: uid, volume: volume))
   }
 
   func startMonitoring(_ handler: @escaping @Sendable () -> Void) throws {

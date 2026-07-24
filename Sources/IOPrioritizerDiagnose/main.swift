@@ -15,7 +15,18 @@ do {
       device.supportsOutput ? "output" : nil,
     ].compactMap { $0 }.joined(separator: ", ")
     let builtIn = device.isBuiltIn ? ", built-in" : ""
-    print("\(device.name) [\(capabilities)\(builtIn)]")
+    let volume: String
+    if device.outputVolumeControlAvailable == true {
+      let percentage = Int(((device.outputVolume ?? 0) * 100).rounded())
+      volume = ", volume \(percentage)%"
+    } else if device.outputVolumeControlAvailable == false && device.supportsOutput {
+      volume = ", fixed volume"
+    } else if device.supportsOutput {
+      volume = ", volume unknown"
+    } else {
+      volume = ""
+    }
+    print("\(device.name) [\(capabilities)\(builtIn)\(volume)]")
     print("  \(device.uid)")
   }
 } catch {

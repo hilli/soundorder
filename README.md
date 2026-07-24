@@ -11,6 +11,8 @@ input and output devices from independent priority lists.
 - Disabled devices hidden from normal selection.
 - Disconnected devices retained in settings.
 - Built-in devices used as the final fallback.
+- Preferred volume saved and restored per output device.
+- Fixed-volume outputs identified without non-functional sliders.
 - Normal output and system-sounds output kept in sync.
 - Optional Launch at Login support.
 

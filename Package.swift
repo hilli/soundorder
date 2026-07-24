@@ -17,6 +17,7 @@ let package = Package(
     .target(
       name: "IOPrioritizerKit",
       linkerSettings: [
+        .linkedFramework("AudioToolbox"),
         .linkedFramework("CoreAudio"),
         .linkedFramework("ServiceManagement"),
       ]

@@ -29,6 +29,9 @@ struct MenuContentView: View {
       HStack {
         Button("Settings") {
           openSettings()
+          DispatchQueue.main.async {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+          }
         }
         Spacer()
         Button("Quit") {
@@ -67,6 +70,14 @@ struct MenuContentView: View {
       Text(model.deviceName(for: activeUID))
         .font(.subheadline)
         .foregroundStyle(.secondary)
+
+      if direction == .output, let activeDevice = model.deviceState(for: activeUID) {
+        OutputVolumeControl(
+          model: model,
+          device: activeDevice,
+          compact: true
+        )
+      }
 
       if devices.isEmpty {
         Text("No enabled devices are connected.")
