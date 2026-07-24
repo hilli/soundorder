@@ -16,6 +16,7 @@ struct SettingsView: View {
         priorityList(for: .output)
         priorityList(for: .input)
       }
+      .frame(maxHeight: .infinity)
 
       GroupBox("Disabled Devices") {
         if model.disabledDevices.isEmpty {
@@ -24,20 +25,29 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
         } else {
-          VStack(spacing: 8) {
-            ForEach(model.disabledDevices) { device in
-              HStack {
-                deviceStatus(device)
-                Spacer()
-                Button("Restore") {
-                  model.enableDevice(uid: device.uid)
+          ScrollView {
+            LazyVStack(spacing: 8) {
+              ForEach(model.disabledDevices) { device in
+                HStack {
+                  VStack(alignment: .leading, spacing: 4) {
+                    deviceStatus(device)
+                    capabilityLabels(device)
+                  }
+                  Spacer()
+                  Button("Restore") {
+                    model.enableDevice(uid: device.uid)
+                  }
                 }
               }
             }
+            .padding(.trailing, 8)
           }
-          .padding(.vertical, 6)
+          .frame(minHeight: 44, maxHeight: 120)
+          .scrollIndicators(.visible)
         }
       }
+
+      Divider()
 
       Toggle(
         "Launch IO Prioritizer at login",
@@ -50,7 +60,7 @@ struct SettingsView: View {
       )
     }
     .padding(20)
-    .frame(minWidth: 760, minHeight: 560)
+    .frame(minWidth: 760, minHeight: 620)
     .task {
       model.start()
     }
@@ -80,8 +90,24 @@ struct SettingsView: View {
           )
         }
       }
-      .frame(minHeight: 280)
+      .frame(minHeight: 200)
     }
+  }
+
+  private func capabilityLabels(_ device: DeviceViewState) -> some View {
+    HStack(spacing: 10) {
+      if device.supportsInput {
+        Label("Input", systemImage: "mic")
+      }
+      if device.supportsOutput {
+        Label("Output", systemImage: "speaker.wave.2")
+      }
+      if !device.supportsInput && !device.supportsOutput {
+        Text("Not selectable")
+      }
+    }
+    .font(.caption2)
+    .foregroundStyle(.secondary)
   }
 
   private func deviceStatus(_ device: DeviceViewState) -> some View {

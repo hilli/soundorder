@@ -10,19 +10,25 @@ public struct DeviceViewState: Identifiable, Equatable, Sendable {
   public let isConnected: Bool
   public let isBuiltIn: Bool
   public let isDisabled: Bool
+  public let supportsInput: Bool
+  public let supportsOutput: Bool
 
   public init(
     uid: String,
     name: String,
     isConnected: Bool,
     isBuiltIn: Bool,
-    isDisabled: Bool
+    isDisabled: Bool,
+    supportsInput: Bool,
+    supportsOutput: Bool
   ) {
     self.uid = uid
     self.name = name
     self.isConnected = isConnected
     self.isBuiltIn = isBuiltIn
     self.isDisabled = isDisabled
+    self.supportsInput = supportsInput
+    self.supportsOutput = supportsOutput
   }
 }
 
@@ -498,7 +504,9 @@ public final class AppModel: ObservableObject {
       name: known.name,
       isConnected: connected,
       isBuiltIn: known.isBuiltIn,
-      isDisabled: preferences.disabledUIDs.contains(known.uid)
+      isDisabled: preferences.disabledUIDs.contains(known.uid),
+      supportsInput: known.supportsInput,
+      supportsOutput: known.supportsOutput
     )
   }
 

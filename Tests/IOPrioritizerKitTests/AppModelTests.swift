@@ -93,6 +93,8 @@ final class AppModelTests: XCTestCase {
 
     XCTAssertEqual(model.activeUID(for: .output), speakers.uid)
     XCTAssertEqual(model.disabledDevices.map(\.uid), [display.uid])
+    XCTAssertFalse(model.disabledDevices[0].supportsInput)
+    XCTAssertTrue(model.disabledDevices[0].supportsOutput)
     XCTAssertEqual(model.availableDevices(for: .output).map(\.uid), [speakers.uid])
   }
 
