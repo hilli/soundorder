@@ -1,0 +1,36 @@
+APP_NAME := IO Prioritizer
+EXECUTABLE := IOPrioritizerApp
+BUNDLE := build/$(APP_NAME).app
+INSTALL_DIR := $(HOME)/Applications
+INSTALLED_BUNDLE := $(INSTALL_DIR)/$(APP_NAME).app
+
+.PHONY: build bundle diagnose install lint run test
+
+build:
+	swift build
+
+bundle:
+	swift build -c release
+	rm -rf "$(BUNDLE)"
+	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
+	cp ".build/release/$(EXECUTABLE)" "$(BUNDLE)/Contents/MacOS/$(EXECUTABLE)"
+	cp "Resources/Info.plist" "$(BUNDLE)/Contents/Info.plist"
+	codesign --force --deep --sign - "$(BUNDLE)"
+
+diagnose:
+	swift run io-prioritizer-diagnose
+
+install: bundle
+	mkdir -p "$(INSTALL_DIR)"
+	rm -rf "$(INSTALLED_BUNDLE)"
+	ditto "$(BUNDLE)" "$(INSTALLED_BUNDLE)"
+	open "$(INSTALLED_BUNDLE)"
+
+lint:
+	swift format lint --recursive --strict Package.swift Sources Tests
+
+run: bundle
+	open "$(BUNDLE)"
+
+test:
+	swift test
