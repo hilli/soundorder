@@ -23,6 +23,19 @@ reconfiguring macOS sound settings every time.
 - Fixed-volume outputs shown without non-functional controls.
 - Optional Launch at Login support.
 
+## Everyday use cases
+
+- **Retire the mystery outputs.** Disable the audio device exposed by your
+  monitor, or the surprise output on a USB microphone that exists because it
+  has a 3.5 mm jack. Thanks, but no thanks.
+- **Let the nice speakers win.** Put your desk speakers above the MacBook
+  speakers and enjoy the radical luxury of hearing the better device.
+- **Headphones first, when present.** Give headphones top priority so private
+  conversations stay private, then fall back automatically when they leave.
+- **Make a quick escape.** Override the automatic choice from the menu whenever
+  the moment calls for another device, then resume automatic selection with one
+  click.
+
 ## Menu-bar controls
 
 The menu shows the active output and input devices, their current selection
