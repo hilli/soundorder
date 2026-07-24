@@ -63,7 +63,7 @@ public final class AppModel: ObservableObject {
   private let policyEngine: DevicePolicyEngine
   private let refreshDelay: Duration
   private let logger = Logger(
-    subsystem: "com.hilli.IOPrioritizer",
+    subsystem: "com.hilli.SoundOrder",
     category: "AppModel"
   )
 
@@ -108,7 +108,7 @@ public final class AppModel: ObservableObject {
       canPersistPreferences = false
       record(error)
     }
-
+    launchAtLoginEnabled = launchAtLoginService.isEnabled
     launchAtLoginEnabled = launchAtLoginService.isEnabled
 
     performRefresh(clearExistingErrorOnSuccess: false)

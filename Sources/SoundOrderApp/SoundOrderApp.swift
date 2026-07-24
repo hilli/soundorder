@@ -1,12 +1,12 @@
-import IOPrioritizerKit
+import SoundOrderKit
 import SwiftUI
 
 @main
-struct IOPrioritizerApp: App {
+struct SoundOrderApp: App {
   @StateObject private var model = AppModel()
 
   var body: some Scene {
-    MenuBarExtra("IO Prioritizer", systemImage: "waveform.circle") {
+    MenuBarExtra("SoundOrder", systemImage: "waveform.circle") {
       MenuContentView(model: model)
     }
     .menuBarExtraStyle(.window)

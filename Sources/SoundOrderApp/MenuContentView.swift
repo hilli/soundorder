@@ -1,5 +1,5 @@
 import AppKit
-import IOPrioritizerKit
+import SoundOrderKit
 import SwiftUI
 
 struct MenuContentView: View {

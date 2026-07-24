@@ -1,5 +1,5 @@
 import AppKit
-import IOPrioritizerKit
+import SoundOrderKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -51,7 +51,7 @@ struct SettingsView: View {
       Divider()
 
       Toggle(
-        "Launch IO Prioritizer at login",
+        "Launch SoundOrder at login",
         isOn: Binding(
           get: { model.launchAtLoginEnabled },
           set: { enabled in

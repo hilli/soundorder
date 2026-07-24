@@ -1,8 +1,8 @@
-# Audio Device Prioritizer Design
+# SoundOrder Design
 
 ## Goal
 
-Build a native macOS menu-bar utility that automatically selects input and
+Build SoundOrder, a native macOS menu-bar utility that automatically selects input and
 output devices from independent priority lists. The app must react to device
 availability, ignore explicitly disabled devices, retain disconnected devices
 in settings, and support temporary manual overrides.

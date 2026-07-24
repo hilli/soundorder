@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import IOPrioritizerKit
+@testable import SoundOrderKit
 
 final class DevicePolicyEngineTests: XCTestCase {
   private let engine = DevicePolicyEngine()

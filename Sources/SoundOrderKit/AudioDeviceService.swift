@@ -32,11 +32,11 @@ public enum CoreAudioDeviceError: LocalizedError {
 }
 
 public final class CoreAudioDeviceService: AudioDeviceServing, @unchecked Sendable {
-  private let listenerQueue = DispatchQueue(label: "com.hilli.IOPrioritizer.core-audio")
+  private let listenerQueue = DispatchQueue(label: "com.hilli.SoundOrder.core-audio")
   private var eventHandler: (@Sendable () -> Void)?
   private var isMonitoring = false
   private let logger = Logger(
-    subsystem: "com.hilli.IOPrioritizer",
+    subsystem: "com.hilli.SoundOrder",
     category: "CoreAudio"
   )
 

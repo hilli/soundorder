@@ -1,4 +1,4 @@
-import IOPrioritizerKit
+import SoundOrderKit
 import SwiftUI
 
 struct OutputVolumeControl: View {

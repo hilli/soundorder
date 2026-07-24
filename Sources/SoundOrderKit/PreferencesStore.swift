@@ -96,19 +96,36 @@ public enum PreferencesStoreError: LocalizedError {
 public final class UserDefaultsPreferencesStore: PreferencesStoring, @unchecked Sendable {
   private let defaults: UserDefaults
   private let key: String
+  private let legacyDefaults: UserDefaults?
+  private let legacyKey: String
   private let encoder = JSONEncoder()
   private let decoder = JSONDecoder()
 
+  public convenience init() {
+    self.init(
+      defaults: .standard,
+      key: "SoundOrder.preferences",
+      legacyDefaults: UserDefaults(suiteName: "com.hilli.IOPrioritizer"),
+      legacyKey: "IOPrioritizer.preferences"
+    )
+  }
+
   public init(
-    defaults: UserDefaults = .standard,
-    key: String = "IOPrioritizer.preferences"
+    defaults: UserDefaults,
+    key: String,
+    legacyDefaults: UserDefaults? = nil,
+    legacyKey: String = "IOPrioritizer.preferences"
   ) {
     self.defaults = defaults
     self.key = key
+    self.legacyDefaults = legacyDefaults
+    self.legacyKey = legacyKey
   }
 
   public func load() throws -> AppPreferences {
-    guard let data = defaults.data(forKey: key) else {
+    let currentData = defaults.data(forKey: key)
+    let data = currentData ?? legacyDefaults?.data(forKey: legacyKey)
+    guard let data else {
       return AppPreferences()
     }
 
@@ -117,6 +134,9 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring, @unchecked 
       throw PreferencesStoreError.unsupportedVersion(preferences.version)
     }
     preferences.version = AppPreferences.currentVersion
+    if currentData == nil {
+      defaults.set(try encoder.encode(preferences), forKey: key)
+    }
     return preferences
   }
 

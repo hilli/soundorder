@@ -1,8 +1,9 @@
-APP_NAME := IO Prioritizer
-EXECUTABLE := IOPrioritizerApp
+APP_NAME := SoundOrder
+EXECUTABLE := SoundOrderApp
 BUNDLE := build/$(APP_NAME).app
 INSTALL_DIR := $(HOME)/Applications
 INSTALLED_BUNDLE := $(INSTALL_DIR)/$(APP_NAME).app
+LEGACY_BUNDLE := $(INSTALL_DIR)/IO Prioritizer.app
 
 .PHONY: build bundle diagnose install lint run test
 
@@ -18,11 +19,12 @@ bundle:
 	codesign --force --deep --sign - "$(BUNDLE)"
 
 diagnose:
-	swift run io-prioritizer-diagnose
+	swift run soundorder-diagnose
 
 install: bundle
 	mkdir -p "$(INSTALL_DIR)"
-	rm -rf "$(INSTALLED_BUNDLE)"
+	-@osascript -e 'tell application id "com.hilli.IOPrioritizer" to quit' >/dev/null 2>&1
+	rm -rf "$(LEGACY_BUNDLE)" "$(INSTALLED_BUNDLE)"
 	ditto "$(BUNDLE)" "$(INSTALLED_BUNDLE)"
 	open "$(INSTALLED_BUNDLE)"
 

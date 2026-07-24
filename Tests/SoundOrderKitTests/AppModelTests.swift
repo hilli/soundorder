@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import IOPrioritizerKit
+@testable import SoundOrderKit
 
 @MainActor
 final class AppModelTests: XCTestCase {

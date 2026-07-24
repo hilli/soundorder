@@ -1,6 +1,6 @@
-# IO Prioritizer
+# SoundOrder
 
-IO Prioritizer is a native macOS menu-bar app that automatically selects sound
+SoundOrder is a native macOS menu-bar app that automatically selects sound
 input and output devices from independent priority lists.
 
 ## Features
@@ -18,7 +18,7 @@ input and output devices from independent priority lists.
 
 Per-application volume is not part of this MVP. It is documented as a future
 Core Audio process-tap phase in
-[`docs/plans/2026-07-24-audio-device-prioritizer-design.md`](docs/plans/2026-07-24-audio-device-prioritizer-design.md).
+[`docs/plans/2026-07-24-soundorder-design.md`](docs/plans/2026-07-24-soundorder-design.md).
 
 ## Requirements
 
@@ -31,7 +31,7 @@ Core Audio process-tap phase in
 make run
 ```
 
-This creates an ad-hoc signed app at `build/IO Prioritizer.app` and opens it.
+This creates an ad-hoc signed app at `build/SoundOrder.app` and opens it.
 To install it for the current user:
 
 ```sh

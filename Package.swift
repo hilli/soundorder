@@ -4,18 +4,18 @@
 import PackageDescription
 
 let package = Package(
-  name: "IOPrioritizer",
+  name: "SoundOrder",
   platforms: [
     .macOS("26.0")
   ],
   products: [
-    .library(name: "IOPrioritizerKit", targets: ["IOPrioritizerKit"]),
-    .executable(name: "IOPrioritizerApp", targets: ["IOPrioritizerApp"]),
-    .executable(name: "io-prioritizer-diagnose", targets: ["IOPrioritizerDiagnose"]),
+    .library(name: "SoundOrderKit", targets: ["SoundOrderKit"]),
+    .executable(name: "SoundOrderApp", targets: ["SoundOrderApp"]),
+    .executable(name: "soundorder-diagnose", targets: ["SoundOrderDiagnose"]),
   ],
   targets: [
     .target(
-      name: "IOPrioritizerKit",
+      name: "SoundOrderKit",
       linkerSettings: [
         .linkedFramework("AudioToolbox"),
         .linkedFramework("CoreAudio"),
@@ -23,16 +23,16 @@ let package = Package(
       ]
     ),
     .executableTarget(
-      name: "IOPrioritizerApp",
-      dependencies: ["IOPrioritizerKit"]
+      name: "SoundOrderApp",
+      dependencies: ["SoundOrderKit"]
     ),
     .executableTarget(
-      name: "IOPrioritizerDiagnose",
-      dependencies: ["IOPrioritizerKit"]
+      name: "SoundOrderDiagnose",
+      dependencies: ["SoundOrderKit"]
     ),
     .testTarget(
-      name: "IOPrioritizerKitTests",
-      dependencies: ["IOPrioritizerKit"]
+      name: "SoundOrderKitTests",
+      dependencies: ["SoundOrderKit"]
     ),
   ],
   swiftLanguageModes: [.v6]
