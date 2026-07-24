@@ -8,6 +8,8 @@
 	<string>SoundOrderApp</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.hilli.SoundOrder</string>
+	<key>CFBundleIconFile</key>
+	<string>SoundOrder.icns</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

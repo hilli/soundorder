@@ -58,7 +58,11 @@ make lint
 make build
 make test
 make diagnose
+make icon
 ```
 
 `make diagnose` prints the Core Audio devices and current defaults without
 changing them.
+
+`make icon` regenerates the complete macOS iconset and `SoundOrder.icns` from
+`Resources/AppIcon.svg`.

@@ -6,7 +6,7 @@ struct SoundOrderApp: App {
   @StateObject private var model = AppModel()
 
   var body: some Scene {
-    MenuBarExtra("SoundOrder", systemImage: "waveform.circle") {
+    MenuBarExtra("SoundOrder", systemImage: "arrow.triangle.merge") {
       MenuContentView(model: model)
     }
     .menuBarExtraStyle(.window)

@@ -5,7 +5,7 @@ INSTALL_DIR := $(HOME)/Applications
 INSTALLED_BUNDLE := $(INSTALL_DIR)/$(APP_NAME).app
 LEGACY_BUNDLE := $(INSTALL_DIR)/IO Prioritizer.app
 
-.PHONY: build bundle diagnose install lint run test
+.PHONY: build bundle diagnose icon install lint run test
 
 build:
 	swift build
@@ -16,10 +16,14 @@ bundle:
 	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
 	cp ".build/release/$(EXECUTABLE)" "$(BUNDLE)/Contents/MacOS/$(EXECUTABLE)"
 	cp "Resources/Info.plist" "$(BUNDLE)/Contents/Info.plist"
+	cp "Resources/SoundOrder.icns" "$(BUNDLE)/Contents/Resources/SoundOrder.icns"
 	codesign --force --deep --sign - "$(BUNDLE)"
 
 diagnose:
 	swift run soundorder-diagnose
+
+icon:
+	./Scripts/generate-icon.sh
 
 install: bundle
 	mkdir -p "$(INSTALL_DIR)"
